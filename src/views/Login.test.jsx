@@ -38,7 +38,7 @@ describe("Formulario de Autenticación (Login)", () => {
   });
 
   // Prueba 1: Validacion y renderizado condicional de mensajes de error
-  it("muestra mensajes de error cuando se envian credenciales vacias o con dominio no permitido", () => {
+  it("muestra mensajes de error cuando se envian credenciales vacias", () => {
     render(
       <MemoryRouter>
         <Login />
@@ -54,10 +54,10 @@ describe("Formulario de Autenticación (Login)", () => {
 
     // Verificar que aparezcan los mensajes de error en pantalla
     expect(
-      screen.getByText(/el correo debe terminar en @colocolo\.cl/i)
+      screen.getByText(/ingresa un correo válido/i)
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/la contraseña debe tener entre 4 y 10 caracteres/i)
+      screen.getByText(/ingresa tu contraseña/i)
     ).toBeInTheDocument();
 
     // No debe navegar ni llamar al backend si hay errores

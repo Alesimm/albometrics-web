@@ -6,7 +6,7 @@ El proyecto es 100% personal y libre de restricciones académicas: se puede iter
 
 ## Stack y herramientas del proyecto
 - **Frontend (`c:\albometrics-web`):** React 19, Vite, React Router DOM (`src/App.jsx`), Tailwind CSS v4 (`@tailwindcss/vite`), cliente HTTP `fetch` (`src/services/api.js`).
-- **Backend (`c:\albometrics-api`):** Node.js, Express, SQLite (`sql.js` persistido en `cc_analytics.db`), autenticación JWT (`jsonwebtoken` + `bcryptjs`) y documentación interactiva Swagger UI (`/api-docs`).
+- **Backend (`c:\albometrics-api`):** Node.js 22+, Express 5, libSQL/SQLite (`@libsql/client`; Turso en producción), validación Zod, autenticación JWT (`jsonwebtoken` + `bcryptjs`) con `tokenVersion`, `helmet`, CORS por lista blanca y `express-rate-limit`. Endpoints documentados en su `README.md` (sin Swagger en runtime).
 - **Roles RBAC actuales:** `ADMIN` (acceso total CRUD), `CUERPO_TECNICO` (gestión operativa táctica y médica) y `ANALISTA_LECTURA` (consulta + creación de tickets en Soporte).
 - **Testing:** Vitest + React Testing Library + `jsdom` (`npm test` en frontend) y `node:test` (`npm test` en backend).
 - **Linter y Build:** ESLint (`npm run lint`) y Vite build (`npm run build`).

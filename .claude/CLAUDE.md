@@ -2,7 +2,7 @@
 
 ## Stack y Comandos
 - Frontend (`c:\albometrics-web`): React 19, Vite, Tailwind CSS v4, React Router DOM v7, Vitest, Testing Library.
-- Backend (`c:\albometrics-api`): Node.js, Express, SQLite (`sql.js`), JWT (`jsonwebtoken` + `bcryptjs`), Swagger (`/api-docs`).
+- Backend (`c:\albometrics-api`): Node.js 22+, Express 5, libSQL/Turso (`@libsql/client`), Zod, JWT (`jsonwebtoken` + `bcryptjs`) con `tokenVersion`, `helmet`, CORS por `FRONTEND_URL` y `express-rate-limit`. Sin Swagger: endpoints documentados en su `README.md`.
 - Integracion y Roles (RBAC): Cliente HTTP `fetch` (`src/services/api.js`), persistencia JWT (`GET /api/v1/auth/me`) y 3 roles (`ADMIN`, `CUERPO_TECNICO`, `ANALISTA_LECTURA`).
 - Test individual: `npx vitest run <ruta-del-test>`
 - Suite completa: `npm test -- --run`

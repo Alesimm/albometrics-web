@@ -35,23 +35,16 @@ const Login = () => {
     let newErrors = { email: "", password: "" };
     let isValid = true;
 
-    const dominiosPermitidos = [
-      "@colocolo.cl",
-      "@csdcolocolo.cl",
-      "@gmail.com",
-    ];
-    const emailValido = dominiosPermitidos.some((dominio) =>
-      email.trim().toLowerCase().endsWith(dominio)
-    );
+    // validacion basica en el cliente; la politica real de contraseñas vive en el backend
+    const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
     if (!emailValido) {
-      newErrors.email =
-        "El correo debe terminar en @colocolo.cl o @gmail.com";
+      newErrors.email = "Ingresa un correo válido.";
       isValid = false;
     }
 
-    if (password.length < 4 || password.length > 10) {
-      newErrors.password = "La contraseña debe tener entre 4 y 10 caracteres.";
+    if (password.length === 0 || password.length > 72) {
+      newErrors.password = "Ingresa tu contraseña (máximo 72 caracteres).";
       isValid = false;
     }
     // guarda los errores para que se muestren en pantalla
