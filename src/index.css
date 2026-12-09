@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* base tipografica rellena, nitida y minimalista */
+body {
+  font-family: var(--font-sans);
+  background-color: #050505;
+  color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+h1, h2, h3, h4 {
+  letter-spacing: -0.015em;
+}
+
+/* barra de desplazamiento minimalista con estetica oscura */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) #080808;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080808;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* parpadeo sutil para estados de error */
+@keyframes parpadeo-error {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.parpadeo-error {
+  animation: parpadeo-error 2s ease-in-out infinite;
+}
+
+/* animacion suave y sincronizada de aparicion */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: opacity;
+}
+
+/* transicion sutil y elegante al cargar un futbolista y sus estadisticas en rendimiento */
+@keyframes entrada-suave-jugador {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-entrada-suave-jugador {
+  animation: entrada-suave-jugador 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* animacion ultra-rapida y acelerada por hardware para despliegue de formularios modales a 60 fps */
+@keyframes modal-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.93) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-modal-pop {
+  animation: modal-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+/* animacion de entrada deliberada y cinematografica para el login */
+@keyframes login-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-login-enter {
+  animation: login-enter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+/* barra de progreso lineal calibrada para la carga del login */
+@keyframes login-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  30% {
+    transform: scaleX(0.4);
+  }
+  65% {
+    transform: scaleX(0.75);
+  }
+  90% {
+    transform: scaleX(0.92);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.animate-login-progress {
+  width: 100%;
+  transform-origin: left;
+  will-change: transform;
+  animation: login-progress 1.85s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* transicion cinematografica, fluida y perceptible entre vistas a 60 fps */
+@keyframes page-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-page-enter,
+.animate-fade-in-up {
+  animation: page-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
+/* feedback tactil elastico al pulsar cualquier boton habilitado */
+button:not(:disabled) {
+  transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.972);
+}
+
+/* micro-elevacion e iluminacion sutil al pasar el cursor sobre tarjetas */
+.card-hover-tactil {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.card-hover-tactil:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* clases de cascada escalonada para despliegue armonico de tarjetas y secciones */
+.stagger-1 { animation-delay: 50ms; }
+.stagger-2 { animation-delay: 110ms; }
+.stagger-3 { animation-delay: 170ms; }
+.stagger-4 { animation-delay: 230ms; }
+.stagger-5 { animation-delay: 290ms; }
+
+/* retrasos progresivos para elementos que entran en cascada */
+.delay-150 { animation-delay: 150ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-400 { animation-delay: 350ms; }
+.delay-800 { animation-delay: 500ms; }
