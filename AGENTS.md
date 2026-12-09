@@ -5,10 +5,10 @@ Desarrollar y evolucionar **AlboMetrics**, proyecto personal de plataforma de ge
 El proyecto es 100% personal y libre de restricciones académicas: se puede iterar, refactorizar, agregar nuevas funcionalidades, mejorar UX/UI, ampliar el backend o integrar servicios externos según las decisiones del propietario.
 
 ## Stack y herramientas del proyecto
-- **Frontend (`c:\albometrics-web`):** React 19, Vite, React Router DOM (`src/App.jsx`), Tailwind CSS v4 (`@tailwindcss/vite`), cliente HTTP `fetch` (`src/services/api.js`).
-- **Backend (`c:\albometrics-api`):** Node.js 22+, Express 5, libSQL/SQLite (`@libsql/client`; Turso en producción), validación Zod, autenticación JWT (`jsonwebtoken` + `bcryptjs`) con `tokenVersion`, `helmet`, CORS por lista blanca y `express-rate-limit`. Endpoints documentados en su `README.md` (sin Swagger en runtime).
+- **Frontend (`c:\albometrics-web`):** React 19, Vite, React Router DOM (`src/App.jsx`), Tailwind CSS v4 (`@tailwindcss/vite`), TanStack Query v5. Una sola vía de datos: las pantallas usan `useRecurso` (`src/hooks`) y `api` (`src/services/api.js`); con sesión real hace `fetch` al backend y en el Modo Demo Visual responde el adaptador local `src/demo` con el mismo contrato REST. Vistas en `src/views` (contenedores) y componentes por módulo en `src/features` (cada archivo bajo 400 líneas).
+- **Backend (`c:\albometrics-api`):** Node.js 22+, Express 5, libSQL/SQLite (`@libsql/client`; Turso en producción), validación Zod, autenticación JWT (`jsonwebtoken` + `bcryptjs`) con `tokenVersion`, `helmet`, CORS por lista blanca y `express-rate-limit`. Datos objetivos del club sincronizados desde fuentes públicas gratuitas (ESPN, Google News) con caché, cuota diaria y fallback (`src/external`). Endpoints documentados en su `README.md` (sin Swagger en runtime).
 - **Roles RBAC actuales:** `ADMIN` (acceso total CRUD), `CUERPO_TECNICO` (gestión operativa táctica y médica) y `ANALISTA_LECTURA` (consulta + creación de tickets en Soporte).
-- **Testing:** Vitest + React Testing Library + `jsdom` (`npm test` en frontend) y `node:test` (`npm test` en backend).
+- **Testing:** Vitest + React Testing Library + `jsdom` (`npm test` en frontend; las pantallas se montan con `renderVista` de `src/test/utilidades.jsx`, en modo demo) y `node:test` (`npm test` en backend).
 - **Linter y Build:** ESLint (`npm run lint`) y Vite build (`npm run build`).
 - **Control de versiones:** Git / GitHub (`albometrics-web` y `albometrics-api`).
 

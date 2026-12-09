@@ -1,15 +1,16 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
 import Plantel from "./Plantel";
+import { renderVista, limpiarEntorno } from "../test/utilidades";
 
 describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () => {
   beforeEach(() => {
-    localStorage.clear();
+    limpiarEntorno();
   });
 
   // prueba 1: renderizado inicial del catalogo del plantel y metricas cuantitativas
-  it("renderiza correctamente la cabecera, indicadores cuantitativos y listado de futbolistas", () => {
-    render(<Plantel />);
+  it("renderiza correctamente la cabecera, indicadores cuantitativos y listado de futbolistas", async () => {
+    renderVista(<Plantel />);
 
     expect(
       screen.getByRole("heading", { level: 1, name: /catálogo del plantel/i })
@@ -19,15 +20,16 @@ describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () 
     expect(screen.getByText(/aptos para competir/i)).toBeInTheDocument();
     expect(screen.getByText(/área médica/i)).toBeInTheDocument();
 
-    // futbolistas emblema visibles
-    expect(screen.getByText(/brayan cortés/i)).toBeInTheDocument();
+    // futbolistas emblema visibles (llegan desde el adaptador del demo)
+    expect(await screen.findByText(/brayan cortés/i)).toBeInTheDocument();
     expect(screen.getByText(/arturo vidal/i)).toBeInTheDocument();
     expect(screen.getByText(/javier correa/i)).toBeInTheDocument();
   });
 
   // prueba 2: busqueda reactiva en tiempo real
-  it("filtra futbolistas por nombre o dorsal al escribir en la barra de busqueda", () => {
-    render(<Plantel />);
+  it("filtra futbolistas por nombre o dorsal al escribir en la barra de busqueda", async () => {
+    renderVista(<Plantel />);
+    await screen.findByText(/brayan cortés/i);
 
     const inputBusqueda = screen.getByPlaceholderText(/buscar por nombre, dorsal o posición/i);
     fireEvent.change(inputBusqueda, { target: { value: "Vidal" } });
@@ -37,8 +39,9 @@ describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () 
   });
 
   // prueba 3: creacion e insercion de un nuevo futbolista en el plantel
-  it("permite abrir el modal, completar el formulario y registrar un nuevo jugador con feedback inline", () => {
-    render(<Plantel />);
+  it("permite abrir el modal, completar el formulario y registrar un nuevo jugador con feedback inline", async () => {
+    renderVista(<Plantel />);
+    await screen.findByText(/brayan cortés/i);
 
     // abrir modal con boton Nuevo Jugador
     const botonNuevo = screen.getByText(/nuevo jugador/i).closest("button");
@@ -63,7 +66,7 @@ describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () 
 
     // verificar feedback inline de incorporacion exitosa
     expect(
-      screen.getByText(/jugador carlos carmona incorporado al plantel/i)
+      await screen.findByText(/jugador carlos carmona incorporado al plantel/i)
     ).toBeInTheDocument();
 
     // verificar presencia en el catalogo (aparece en el banner y en la tarjeta del jugador)
@@ -71,11 +74,11 @@ describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () 
   });
 
   // prueba 4: eliminacion de jugador con confirmacion inline sin popups
-  it("permite dar de baja a un jugador con confirmacion inline segura", () => {
-    render(<Plantel />);
+  it("permite dar de baja a un jugador con confirmacion inline segura", async () => {
+    renderVista(<Plantel />);
 
     // buscar los botones Eliminar de los futbolistas
-    const botonesEliminar = screen.getAllByRole("button", { name: /eliminar/i });
+    const botonesEliminar = await screen.findAllByRole("button", { name: /eliminar/i });
     fireEvent.click(botonesEliminar[0]);
 
     // debe mostrarse la confirmacion inline
@@ -88,18 +91,14 @@ describe("Módulo de Plantel de Jugadores (Pantalla 3 - Integración CRUD)", () 
 
     // verificar feedback inline de baja
     expect(
-      screen.getByText(/fue dado de baja del plantel/i)
+      await screen.findByText(/fue dado de baja del plantel/i)
     ).toBeInTheDocument();
   });
 
   // prueba 5: restriccion rbac para roles sin permiso de administracion del plantel
-  it("oculta los botones de fichar, editar y eliminar cuando el rol no es ADMIN", () => {
-    localStorage.setItem(
-      "cc_usuario_sesion",
-      JSON.stringify({ id: "usr-consulta", correo: "consulta@colocolo.cl", rol: "ANALISTA_LECTURA" })
-    );
-
-    render(<Plantel />);
+  it("oculta los botones de fichar, editar y eliminar cuando el rol no es ADMIN", async () => {
+    renderVista(<Plantel />, { rol: "ANALISTA_LECTURA" });
+    await screen.findByText(/brayan cortés/i);
 
     expect(screen.queryByRole("button", { name: /nuevo jugador/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /eliminar/i })).not.toBeInTheDocument();

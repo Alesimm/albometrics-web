@@ -1,12 +1,8 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import {
-  obtenerPlantel,
-  guardarJugadorStorage,
-  eliminarJugadorStorage,
-  restablecerPlantelStorage,
-} from "../data/plantelData";
-import { obtenerToken, puedeGestionarPlantel } from "../data/authData";
+import { puedeGestionarPlantel } from "../data/authData";
 import { api } from "../services/api";
+import { useRecurso } from "../hooks/useRecurso";
+import { CargandoBloques, EstadoError } from "../components/ui/Estados";
 import JugadorCard from "../components/JugadorCard";
 import JugadorForm from "../components/JugadorForm";
 
@@ -19,8 +15,14 @@ const POSICIONES_FILTRO = [
 ];
 
 const Plantel = () => {
-  // lista de jugadores inicializada desde cache y sincronizada con el backend
-  const [plantel, setPlantel] = useState(obtenerPlantel);
+  // plantel desde /api/v1/jugadores (o desde el adaptador local en el modo demo visual)
+  const {
+    datos: plantel,
+    cargando,
+    error,
+    recargar,
+    actualizar: setPlantel,
+  } = useRecurso("jugadores", "/api/v1/jugadores", (res) => res.jugadores);
   const esAdmin = puedeGestionarPlantel();
 
   // estados de busqueda y filtros
@@ -55,25 +57,6 @@ const Plantel = () => {
     };
   }, []);
 
-  // si hay sesion jwt activa, sincroniza el plantel desde /api/v1/jugadores
-  useEffect(() => {
-    if (!obtenerToken()) return;
-    let activo = true;
-    api
-      .get("/api/v1/jugadores")
-      .then((res) => {
-        if (activo && Array.isArray(res.jugadores)) {
-          setPlantel(res.jugadores);
-        }
-      })
-      .catch(() => {
-        // si el backend no responde mantiene la lista local
-      });
-    return () => {
-      activo = false;
-    };
-  }, []);
-
   // apertura de modal para creacion
   const handleAbrirCrear = () => {
     if (!esAdmin) return;
@@ -88,28 +71,19 @@ const Plantel = () => {
     setModalAbierto(true);
   }, [esAdmin]);
 
-  // guardar (crear o actualizar) sincronizando con backend si hay token
+  // guardar (crear o actualizar) y reflejar el resultado en la lista sin recargarla entera.
+  // si el servidor rechaza el cambio devuelve el mensaje para que el formulario lo muestre sin cerrarse.
   const handleGuardarJugador = async (jugadorData) => {
-    if (obtenerToken()) {
-      try {
-        if (jugadorData.id) {
-          const res = await api.put(`/api/v1/jugadores/${jugadorData.id}`, jugadorData);
-          if (res.jugador) {
-            setPlantel((prev) => prev.map((j) => (j.id === res.jugador.id ? res.jugador : j)));
-          }
-        } else {
-          const res = await api.post("/api/v1/jugadores", jugadorData);
-          if (res.jugador) {
-            setPlantel((prev) => [...prev, res.jugador].sort((a, b) => a.dorsal - b.dorsal));
-          }
-        }
-      } catch (error) {
-        mostrarMensaje(error.message, true);
-        return;
+    try {
+      if (jugadorData.id) {
+        const res = await api.put(`/api/v1/jugadores/${jugadorData.id}`, jugadorData);
+        setPlantel((prev) => prev.map((j) => (j.id === res.jugador.id ? res.jugador : j)));
+      } else {
+        const res = await api.post("/api/v1/jugadores", jugadorData);
+        setPlantel((prev) => [...prev, res.jugador].sort((a, b) => a.dorsal - b.dorsal));
       }
-    } else {
-      const actualizado = guardarJugadorStorage(jugadorData);
-      setPlantel(actualizado);
+    } catch (errorGuardado) {
+      return errorGuardado.message;
     }
 
     setModalAbierto(false);
@@ -119,23 +93,20 @@ const Plantel = () => {
         ? `Ficha de ${jugadorData.nombre} actualizada correctamente.`
         : `Jugador ${jugadorData.nombre} incorporado al plantel.`
     );
+    return null;
   };
 
   // eliminar (confirmado inline)
   const handleEliminarJugador = useCallback(
     async (id) => {
       if (!esAdmin) return;
-      const jugadorEliminado = plantel.find((j) => j.id === id) || obtenerPlantel().find((j) => j.id === id);
+      const jugadorEliminado = plantel.find((j) => j.id === id);
 
-      if (obtenerToken()) {
-        try {
-          await api.delete(`/api/v1/jugadores/${id}`);
-        } catch (error) {
-          mostrarMensaje(error.message, true);
-          return;
-        }
-      } else {
-        eliminarJugadorStorage(id);
+      try {
+        await api.delete(`/api/v1/jugadores/${id}`);
+      } catch (errorBaja) {
+        mostrarMensaje(errorBaja.message, true);
+        return;
       }
 
       setPlantel((prev) => prev.filter((j) => j.id !== id));
@@ -145,15 +116,8 @@ const Plantel = () => {
         } fue dado de baja del plantel.`
       );
     },
-    [esAdmin, mostrarMensaje, plantel]
+    [esAdmin, mostrarMensaje, plantel, setPlantel]
   );
-
-  // restablecer valores de prueba
-  const handleRestablecer = () => {
-    const inicial = restablecerPlantelStorage();
-    setPlantel(inicial);
-    mostrarMensaje("Plantel restablecido con los datos iniciales de prueba.");
-  };
 
   // filtrado de jugadores
   const jugadoresFiltrados = useMemo(() => {
@@ -208,26 +172,14 @@ const Plantel = () => {
         {/* accion principal: anadir jugador (exclusivo admin) */}
         <div className="flex items-center gap-3">
           {esAdmin ? (
-            <>
-              {!obtenerToken() && (
-                <button
-                  type="button"
-                  onClick={handleRestablecer}
-                  className="text-[10px] uppercase font-bold tracking-wider text-neutral-400 hover:text-white border border-white/10 hover:border-white/30 px-3 py-2.5 bg-white/2 transition-colors cursor-pointer"
-                  title="Restablecer a los 15 futbolistas por defecto"
-                >
-                  Restablecer Demo
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleAbrirCrear}
-                className="flex items-center gap-2 bg-white text-black hover:bg-neutral-200 text-xs uppercase font-black tracking-widest px-4 py-2.5 transition-colors cursor-pointer"
-              >
-                <span className="text-base leading-none font-black">+</span>
-                <span>Nuevo Jugador</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={handleAbrirCrear}
+              className="flex items-center gap-2 bg-white text-black hover:bg-neutral-200 text-xs uppercase font-black tracking-widest px-4 py-2.5 transition-colors cursor-pointer"
+            >
+              <span className="text-base leading-none font-black">+</span>
+              <span>Nuevo Jugador</span>
+            </button>
           ) : (
             <span className="text-[10px] uppercase font-bold tracking-widest text-neutral-400 border border-white/15 px-3 py-2 bg-white/2">
               Modo Consulta
@@ -357,7 +309,11 @@ const Plantel = () => {
       </div>
 
       {/* grid del catalogo de jugadores */}
-      {jugadoresFiltrados.length > 0 ? (
+      {cargando ? (
+        <CargandoBloques cantidad={6} alto="h-56" etiqueta="Cargando plantel" />
+      ) : error ? (
+        <EstadoError error={error} onReintentar={recargar} titulo="No se pudo cargar el plantel" />
+      ) : jugadoresFiltrados.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 animate-fade-in-up stagger-2">
           {jugadoresFiltrados.map((jugador) => (
             <JugadorCard

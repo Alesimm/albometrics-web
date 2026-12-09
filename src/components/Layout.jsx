@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useMemo, Suspense } from "react";
-import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
-import { obtenerUsuario, cerrarSesion, ETIQUETA_ROL, puedeAccederMedico } from "../data/authData";
+import { Outlet, NavLink, Link, useNavigate, useLocation } from "react-router-dom";
+import { cerrarSesion, ETIQUETA_ROL, puedeAccederMedico } from "../data/authData";
+import { reiniciarDemo } from "../demo/almacen";
+import { useSesion } from "../hooks/useSesion";
+import { clienteConsultas } from "../services/consultas";
+import BarraDemo from "./BarraDemo";
+import { CargandoBloques } from "./ui/Estados";
 
 // descarga la vista en segundo plano al pasar el cursor o enfocar el enlace
 const prefetchMap = {
@@ -29,14 +34,31 @@ const Layout = () => {
   const mainRef = useRef(null);
   const menuUsuarioRef = useRef(null);
 
+  const sesion = useSesion();
+
   // estado para desplegar el menu de usuario hacia abajo al presionar el circulo/avatar
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
 
-  // funcion para cerrar sesion y volver al login
+  // cada reinicio del demo vuelve a montar la pantalla activa con los datos de ejemplo originales
+  const [reinicios, setReinicios] = useState(0);
+
+  // cierra la sesion (real o demo), olvida los datos cargados y vuelve al login
   const handleLogout = () => {
     cerrarSesion();
+    clienteConsultas.clear();
     setMenuUsuarioAbierto(false);
     navigate("/login");
+  };
+
+  // al cambiar de rol en el demo se vuelven a pedir los datos (cada rol ve cosas distintas)
+  useEffect(() => {
+    if (sesion.esDemo) clienteConsultas.invalidateQueries();
+  }, [sesion.esDemo, sesion.rol]);
+
+  const handleReiniciarDemo = () => {
+    reiniciarDemo();
+    clienteConsultas.clear();
+    setReinicios((n) => n + 1);
   };
 
   // reinicia la posicion de scroll arriba al navegar a una nueva seccion
@@ -71,19 +93,16 @@ const Layout = () => {
     };
   }, [menuUsuarioAbierto]);
 
-  // datos del usuario autenticado, leidos de la sesion guardada al iniciar sesion
-  // se lee solo al cambiar de ruta, no al abrir el menu
-  const usuario = useMemo(() => {
-    const guardado = obtenerUsuario();
-    const codigoRol = guardado?.rol || "ADMIN";
-    return {
-      codigoRol,
-      rol: ETIQUETA_ROL[codigoRol] || "Administrador",
-      correo: guardado?.correo || "admin@colocolo.cl",
-      area: guardado?.cargo || "Dirección Deportiva Integral",
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+  // datos de la sesion activa (se actualizan solos al cambiar de rol en el demo)
+  const usuario = useMemo(
+    () => ({
+      codigoRol: sesion.rol,
+      rol: ETIQUETA_ROL[sesion.rol] || "Sin rol",
+      correo: sesion.usuario?.correo || "",
+      area: sesion.usuario?.cargo || "",
+    }),
+    [sesion]
+  );
 
   // oculta centro medico en la barra superior cuando el rol es analista de lectura
   const enlacesVisibles = useMemo(
@@ -96,6 +115,8 @@ const Layout = () => {
 
   return (
     <div className="h-screen overflow-hidden bg-[#050505] relative flex flex-col text-white font-sans selection:bg-white selection:text-black">
+      {sesion.esDemo && <BarraDemo rol={sesion.rol} onReiniciar={handleReiniciarDemo} onSalir={handleLogout} />}
+
       {/* barra superior (topbar) minimalista de alto contraste y 100% adaptable */}
       <header className="relative z-40 h-16 border-b border-white/10 bg-[#070707]/95 backdrop-blur-md px-3 sm:px-8 lg:px-12 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
         {/* marca e items de navegacion */}
@@ -175,7 +196,7 @@ const Layout = () => {
 
             <div className="text-left hidden sm:block">
               <p className="text-[9px] text-neutral-400 font-semibold uppercase tracking-[0.14em] leading-none mb-1">
-                Sesión activa
+                {sesion.esDemo ? "Demo visual" : "Sesión activa"}
               </p>
               <p className="text-white font-bold text-xs leading-none">
                 {usuario.rol}
@@ -220,7 +241,7 @@ const Layout = () => {
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                     <span className="text-[9px] font-bold uppercase tracking-[0.14em] text-emerald-400">
-                      Conectado
+                      {sesion.esDemo ? "Modo demo" : "Conectado"}
                     </span>
                   </div>
                   <p className="text-sm font-bold text-white truncate mt-0.5">
@@ -243,13 +264,22 @@ const Layout = () => {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-white/10">
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <Link
+                  to="/cuenta"
+                  role="menuitem"
+                  onClick={() => setMenuUsuarioAbierto(false)}
+                  className="w-full flex items-center justify-between border border-white/15 bg-white/[0.03] hover:bg-white hover:text-black text-neutral-200 px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors duration-200"
+                >
+                  <span>{usuario.codigoRol === "ADMIN" ? "Cuenta y administración" : "Mi cuenta"}</span>
+                  <span aria-hidden="true">→</span>
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
                   className="w-full flex items-center justify-between border border-white/15 bg-white/[0.03] hover:bg-red-600 hover:border-red-600 text-neutral-200 hover:text-white px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors duration-200 cursor-pointer"
                 >
-                  <span>Cerrar Sesión</span>
+                  <span>{sesion.esDemo ? "Salir del demo" : "Cerrar Sesión"}</span>
                   <svg
                     viewBox="0 0 24 24"
                     className="w-4 h-4"
@@ -275,19 +305,12 @@ const Layout = () => {
         className="relative z-10 flex-1 min-w-0 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 lg:px-12 lg:py-10"
       >
         <div
-          key={location.pathname}
+          key={`${location.pathname}:${sesion.rol}:${reinicios}`}
           className="max-w-[1440px] mx-auto w-full animate-page-enter"
         >
           {/* el menu y la barra superior quedan fijos mientras carga la vista */}
           <Suspense
-            fallback={
-              <div className="py-20 flex flex-col items-center justify-center select-none animate-fade-in">
-                <div className="w-7 h-7 rounded-full border-2 border-white/10 border-t-white animate-spin mb-3" />
-                <span className="text-[10px] uppercase font-mono tracking-[0.25em] text-neutral-400">
-                  AlboMetrics // Cargando Módulo
-                </span>
-              </div>
-            }
+            fallback={<CargandoBloques cantidad={6} etiqueta="Cargando módulo" />}
           >
             <Outlet />
           </Suspense>

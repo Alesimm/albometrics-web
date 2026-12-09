@@ -1,5 +1,5 @@
-// Datos y operaciones de persistencia en almacenamiento local para el plantel profesional de Colo-Colo
-// Módulo de administración de plantilla, dorsales y fichas técnicas
+// datos de ejemplo del plantel de colo-colo (los usa el adaptador del modo demo) y calculo del
+// rendimiento individual que muestra la pantalla de analisis. aqui no se guarda nada: solo datos y funciones puras.
 
 export const PLANTEL_INICIAL = [
   {
@@ -23,7 +23,7 @@ export const PLANTEL_INICIAL = [
     altura: "1.83 m",
     pie: "Derecho",
     rol: "Suplente",
-    estado: "Disponible",
+    estado: "En recuperación",
     partidos: 8,
   },
   {
@@ -183,75 +183,6 @@ export const PLANTEL_INICIAL = [
     partidos: 6,
   },
 ];
-
-const CLAVE_STORAGE = "cc_analytics_plantel_v1";
-const CLAVE_DIRECTRICES = "cc_analytics_directrices_v2";
-
-// cargar jugadores desde localstorage o inicializar si no existen
-export const obtenerPlantel = () => {
-  try {
-    const guardado = localStorage.getItem(CLAVE_STORAGE);
-    if (!guardado) {
-      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(PLANTEL_INICIAL));
-      return PLANTEL_INICIAL;
-    }
-    const datos = JSON.parse(guardado);
-    return Array.isArray(datos) && datos.length > 0 ? datos : PLANTEL_INICIAL;
-  } catch {
-    return PLANTEL_INICIAL;
-  }
-};
-
-// crear o actualizar un jugador
-export const guardarJugadorStorage = (jugador) => {
-  const actual = obtenerPlantel();
-  let actualizado;
-
-  if (jugador.id) {
-    actualizado = actual.map((item) =>
-      item.id === jugador.id ? { ...item, ...jugador } : item
-    );
-  } else {
-    const nuevo = {
-      ...jugador,
-      id: `jug-${Date.now()}`,
-      partidos: jugador.partidos ? Number(jugador.partidos) : 0,
-    };
-    actualizado = [nuevo, ...actual];
-  }
-
-  try {
-    localStorage.setItem(CLAVE_STORAGE, JSON.stringify(actualizado));
-  } catch {
-    // fallback en memoria
-  }
-
-  return actualizado;
-};
-
-// eliminar un jugador por id
-export const eliminarJugadorStorage = (id) => {
-  const actual = obtenerPlantel();
-  const actualizado = actual.filter((j) => j.id !== id);
-
-  try {
-    localStorage.setItem(CLAVE_STORAGE, JSON.stringify(actualizado));
-  } catch {
-    // fallback en memoria
-  }
-
-  return actualizado;
-};
-
-// restablecer al plantel original de muestra
-export const restablecerPlantelStorage = () => {
-  try {
-    localStorage.setItem(CLAVE_STORAGE, JSON.stringify(PLANTEL_INICIAL));
-  } catch {
-    // fallback
-  }
-  return PLANTEL_INICIAL;
-};
 
 // directrices y recomendaciones tacticas iniciales (cuerpo tecnico / admin)
 export const DIRECTRICES_INICIALES = [
@@ -425,114 +356,6 @@ export const DIRECTRICES_INICIALES = [
   },
 ];
 
-// directrices tácticas predeterminadas para futbolistas sin registro manual
-const generarDirectricesPorDefecto = (jugador) => {
-  const defaults = {
-    Arquero: [
-      { area: "Técnica Individual", prioridad: "Alta", calificacion: 8.0, indicacion: "Priorizar salida rasa hacia centrales para eludir la primera línea de presión rival." },
-      { area: "Táctica", prioridad: "Media", calificacion: 7.8, indicacion: "Mantener posición adelantada como líbero anticipando balones largos a la espalda." },
-    ],
-    Defensa: [
-      { area: "Táctica", prioridad: "Alta", calificacion: 8.1, indicacion: "Ajustar distancia de basculación en bloque medio para evitar filtraciones interiores." },
-      { area: "Estrategia", prioridad: "Media", calificacion: 7.9, indicacion: "Sostener anticipación en duelos aéreos y despejar hacia zonas exteriores." },
-    ],
-    Mediocampista: [
-      { area: "Táctica", prioridad: "Alta", calificacion: 8.2, indicacion: "Intensificar la presión tras pérdida durante los primeros 5 segundos en zona dos." },
-      { area: "Estrategia", prioridad: "Media", calificacion: 8.0, indicacion: "Sostener distribución en rombo para garantizar línea de pase constante a los costados." },
-    ],
-    Delantero: [
-      { area: "Táctica", prioridad: "Alta", calificacion: 8.0, indicacion: "Atacar el primer palo en centros laterales con desmarque de ruptura diagonal." },
-      { area: "Técnica Individual", prioridad: "Media", calificacion: 7.7, indicacion: "Presionar la salida limpia de los centrales rivales para forzar balones divididos." },
-    ],
-  };
-
-  const lista = defaults[jugador.posicion] || defaults.Mediocampista;
-  return lista.map((item, idx) => ({
-    id: `dir-def-${jugador.id}-${idx}`,
-    jugadorId: jugador.id,
-    jugadorNombre: jugador.nombre,
-    area: item.area,
-    prioridad: item.prioridad,
-    calificacion: item.calificacion,
-    indicacion: item.indicacion,
-    fecha: "Directriz de Temporada",
-  }));
-};
-
-// obtener directrices tacticas desde localstorage
-export const obtenerDirectricesStorage = (jugadorId = null) => {
-  try {
-    const guardado = localStorage.getItem(CLAVE_DIRECTRICES);
-    let lista = DIRECTRICES_INICIALES;
-    if (guardado) {
-      const parsed = JSON.parse(guardado);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        lista = parsed;
-      }
-    } else {
-      localStorage.setItem(CLAVE_DIRECTRICES, JSON.stringify(DIRECTRICES_INICIALES));
-    }
-
-    if (jugadorId) {
-      const filtradas = lista.filter((d) => d.jugadorId === jugadorId);
-      if (filtradas.length > 0) return filtradas;
-      const jugador = obtenerPlantel().find((j) => j.id === jugadorId);
-      return jugador ? generarDirectricesPorDefecto(jugador) : [];
-    }
-    return lista;
-  } catch {
-    if (jugadorId) {
-      const filtradas = DIRECTRICES_INICIALES.filter((d) => d.jugadorId === jugadorId);
-      if (filtradas.length > 0) return filtradas;
-      const jugador = PLANTEL_INICIAL.find((j) => j.id === jugadorId);
-      return jugador ? generarDirectricesPorDefecto(jugador) : [];
-    }
-    return DIRECTRICES_INICIALES;
-  }
-};
-
-// guardar o editar directriz tactica
-export const guardarDirectrizStorage = (directriz) => {
-  try {
-    const guardado = localStorage.getItem(CLAVE_DIRECTRICES);
-    let lista = guardado ? JSON.parse(guardado) : DIRECTRICES_INICIALES;
-    if (!Array.isArray(lista)) lista = [...DIRECTRICES_INICIALES];
-
-    if (directriz.id && !directriz.id.startsWith("dir-def-")) {
-      lista = lista.map((item) =>
-        item.id === directriz.id ? { ...item, ...directriz } : item
-      );
-    } else {
-      const nueva = {
-        ...directriz,
-        id: `dir-${Date.now()}`,
-        fecha: "Hoy",
-      };
-      lista = [nueva, ...lista];
-    }
-
-    localStorage.setItem(CLAVE_DIRECTRICES, JSON.stringify(lista));
-    return lista;
-  } catch {
-    return [];
-  }
-};
-
-// eliminar directriz tactica
-export const eliminarDirectrizStorage = (id) => {
-  try {
-    const guardado = localStorage.getItem(CLAVE_DIRECTRICES);
-    let lista = guardado ? JSON.parse(guardado) : DIRECTRICES_INICIALES;
-    if (!Array.isArray(lista)) lista = [...DIRECTRICES_INICIALES];
-
-    const filtrada = lista.filter((item) => item.id !== id);
-    localStorage.setItem(CLAVE_DIRECTRICES, JSON.stringify(filtrada));
-    return filtrada;
-  } catch {
-    return [];
-  }
-};
-
 // partidos recientes realistas con partidos destacados y tambien partidos dificiles/suplentes
 const PARTIDOS_POR_JUGADOR = {
   // arturo vidal (#23, titular indiscutido pero con desgaste y partido dificil)
@@ -625,7 +448,8 @@ const PARTIDOS_POR_JUGADOR = {
   ],
 };
 
-// cálculo de historial de partidos para suplentes, reservas o titulares
+// cálculo de historial de partidos para suplentes, reservas o titulares.
+// sirve para cualquier jugador (tambien los sincronizados desde espn): solo usa dorsal, rol y posicion.
 const generarPartidosRecientes = (jugador) => {
   const cotejos = [
     { fecha: "19 Abr", rival: "Cobreloa", resultado: "2 - 0", tipo: "Victoria", condicion: "Local" },
@@ -677,10 +501,13 @@ const generarPartidosRecientes = (jugador) => {
         metricaClave = esCotejoDificil
           ? "Presión intensa del rival • 76% efectividad pases • desgaste"
           : `${84 + (idx % 8)}% pases acertados • control de zona media`;
-      } else {
+      } else if (jugador.posicion === "Delantero") {
         metricaClave = esCotejoDificil
           ? "Bien contenido por la marca rival • 1 remate desviado"
           : `${1 + (idx % 3)} tiros al arco • rupturas al espacio`;
+      } else {
+        // posicion desconocida: no se inventa una metrica
+        metricaClave = null;
       }
     }
 
@@ -829,9 +656,12 @@ export const obtenerRendimientoJugador = (jugador) => {
     { eje: "Físico", valor: base.fisico, max: 100 },
   ];
 
-  // partidos recientes realistas
+  // partidos recientes: los de muestra del jugador o el calculo generico por posicion.
+  // un jugador que aun no suma partidos en la temporada queda con la lista vacia (no se inventan cotejos).
+  const haJugado = Number(jugador.partidos) > 0;
   const partidosRecientes =
-    PARTIDOS_POR_JUGADOR[jugador.id] || generarPartidosRecientes(jugador);
+    PARTIDOS_POR_JUGADOR[jugador.id] || (haJugado ? generarPartidosRecientes(jugador) : []);
+  const sinDatos = !especifico && partidosRecientes.length === 0;
 
   // calculo de promedio unicamente sobre cotejos disputados
   const partidosDisputados = partidosRecientes.filter(
@@ -852,11 +682,12 @@ export const obtenerRendimientoJugador = (jugador) => {
     radar,
     partidosRecientes,
     promedioReciente,
-    promedioTemporada: especifico?.promedioTemporada || promedioReciente || 6.5,
-    kmPorPartido: especifico?.kmPorPartido || (jugador.rol === "Titular" ? "10.2 km" : "7.5 km"),
-    pasesCompletados: especifico?.pasesCompletados || (jugador.rol === "Titular" ? "84%" : "75%"),
+    // sin partidos no hay indicadores de temporada: la pantalla muestra un guion
+    promedioTemporada: especifico?.promedioTemporada || promedioReciente || (sinDatos ? null : 6.5),
+    kmPorPartido: especifico?.kmPorPartido || (sinDatos ? null : jugador.rol === "Titular" ? "10.2 km" : "7.5 km"),
+    pasesCompletados: especifico?.pasesCompletados || (sinDatos ? null : jugador.rol === "Titular" ? "84%" : "75%"),
     minutosJugados:
       especifico?.minutosJugados ||
-      (jugador.partidos ? jugador.partidos * (jugador.rol === "Titular" ? 78 : 32) : 540),
+      (haJugado ? Number(jugador.partidos) * (jugador.rol === "Titular" ? 78 : 32) : sinDatos ? 0 : 540),
   };
 };

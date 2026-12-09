@@ -35,10 +35,10 @@
   - Eliminar dependencias/archivos innecesarios (`swagger-ui-express` / `swagger.js` si no se mantiene, `tailwind.config.js` / `autoprefixer` en front, `sql.js` en back).
   - Separar arquitectura en capas (`routes`, `controllers`, `services`, `repositories`, `validators`).
   - Agregar `.github/workflows/ci.yml` en ambos repositorios y `.env.example` limpio en ambos.
-- **Fase 2 (APIs Externas Gratuitas + Caché + Limitadores + Fallback)**
-- **Fase 3 (Frontend: Modo Demo Visual + Acceso Real Seguro + TanStack Query)**
-- **Fase 4 (Salto Visual UI/UX Premium + `@dnd-kit` táctil + Skeletons + Refactor de vistas <400 líneas)**
-- **Fase 5 (Despliegue Online $0 en Turso + Render + Vercel + Portafolio GitHub)**
+- **Fase 2 (APIs Externas Gratuitas + Caché + Limitadores + Fallback)** — implementada en `albometrics-api`: ESPN (plantel, fixture, resultados, tabla) + Google News RSS, sin API key. TheSportsDB se descartó (su clave gratuita fue deshabilitada; los escudos salen de ESPN) y API-Football quedó fuera por requerir registro.
+- **Fase 3 (Frontend: Modo Demo Visual + Acceso Real Seguro + TanStack Query)** — implementada: adaptador `src/demo`, `useRecurso`, sesión en `sessionStorage`, pantalla `/cuenta`.
+- **Fase 4 (Salto Visual UI/UX Premium + `@dnd-kit` táctil + Skeletons + Refactor de vistas <400 líneas)** — implementada: skeletons, estados de error con reintento, vistas divididas en `src/features`. La pizarra resuelve el uso táctil con sustitución por toques, sin agregar `@dnd-kit`.
+- **Fase 5 (Despliegue Online $0 en Turso + Render + Vercel + Portafolio GitHub)** — configuración lista (`render.yaml`, `vercel.json`, guías en los README). Pendiente del propietario: crear la base en Turso, el servicio en Render y el proyecto en Vercel con sus variables de entorno.
 
 ## Regla de Trabajo
 - Ejecuta **una fase a la vez**, verificando pruebas (`npm test`, `npm run lint`, `npm run build`) después de los cambios.

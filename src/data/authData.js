@@ -1,8 +1,13 @@
-// manejo de la sesion del usuario: guarda el token jwt y los datos del perfil en almacenamiento del navegador.
-// si recordar es true usa localStorage (persiste al cerrar), si es false usa sessionStorage (solo la pestaña activa).
+// manejo de la sesion del usuario. hay dos tipos de sesion y nunca conviven:
+// - real: token jwt + perfil en sessionStorage (se pierde al cerrar la pestaña; el token dura 2 horas).
+// - demo visual: solo guarda el rol elegido; no hay token y ninguna peticion de datos llega al servidor.
+// suscribirSesion permite que la interfaz se entere de cualquier cambio (ver hooks/useSesion).
 
 const CLAVE_TOKEN = "cc_token";
 const CLAVE_USUARIO = "cc_usuario_sesion";
+const CLAVE_DEMO = "cc_demo_rol";
+
+export const ROLES = ["ADMIN", "CUERPO_TECNICO", "ANALISTA_LECTURA"];
 
 // nombres amigables de los 3 roles del backend para mostrarlos en pantalla
 export const ETIQUETA_ROL = {
@@ -11,95 +16,111 @@ export const ETIQUETA_ROL = {
   ANALISTA_LECTURA: "Analista de Lectura",
 };
 
-// devuelve el almacenamiento donde este guardada la sesion actual
-function obtenerAlmacenActivo() {
+const oyentes = new Set();
+let version = 0;
+
+function avisar() {
+  version += 1;
+  oyentes.forEach((oyente) => oyente());
+}
+
+export function suscribirSesion(oyente) {
+  oyentes.add(oyente);
+  return () => oyentes.delete(oyente);
+}
+
+// numero que cambia cada vez que cambia la sesion (lo usa useSyncExternalStore)
+export const obtenerVersionSesion = () => version;
+
+function leer(clave) {
   try {
-    if (sessionStorage.getItem(CLAVE_TOKEN) || sessionStorage.getItem(CLAVE_USUARIO)) {
-      return sessionStorage;
-    }
-    return localStorage;
+    return sessionStorage.getItem(clave);
   } catch {
     return null;
   }
 }
 
-// devuelve el token guardado o null si no hay sesion
-export const obtenerToken = () => {
+function escribir(pares) {
   try {
-    return localStorage.getItem(CLAVE_TOKEN) || sessionStorage.getItem(CLAVE_TOKEN);
+    // versiones anteriores guardaban el token en localStorage: se limpia para no dejar rastros
+    localStorage.removeItem(CLAVE_TOKEN);
+    localStorage.removeItem(CLAVE_USUARIO);
+    for (const [clave, valor] of Object.entries(pares)) {
+      if (valor === null) sessionStorage.removeItem(clave);
+      else sessionStorage.setItem(clave, valor);
+    }
   } catch {
-    return null;
+    // si el navegador bloquea el almacenamiento, la sesion solo dura mientras no se recargue
   }
+  avisar();
+}
+
+// ---------- modo demo visual ----------
+
+export const obtenerRolDemo = () => {
+  const rol = leer(CLAVE_DEMO);
+  return ROLES.includes(rol) ? rol : null;
 };
 
-// devuelve los datos del usuario guardado (id, nombre, correo, rol, cargo) o null
+export const esModoDemo = () => obtenerRolDemo() !== null;
+
+const usuarioDemo = (rol) => ({
+  id: "demo",
+  nombre: "Visitante Demo",
+  correo: "demo@albometrics.app",
+  rol,
+  cargo: "Recorrido de demostración",
+});
+
+// entra al demo con un rol (cierra cualquier sesion real que hubiera)
+export const iniciarDemo = (rol = "ADMIN") =>
+  escribir({ [CLAVE_TOKEN]: null, [CLAVE_USUARIO]: null, [CLAVE_DEMO]: ROLES.includes(rol) ? rol : "ADMIN" });
+
+export const cambiarRolDemo = (rol) => {
+  if (esModoDemo() && ROLES.includes(rol)) escribir({ [CLAVE_DEMO]: rol });
+};
+
+// ---------- sesion real ----------
+
+// devuelve el token guardado o null (en modo demo nunca hay token)
+export const obtenerToken = () => (esModoDemo() ? null : leer(CLAVE_TOKEN));
+
+// devuelve los datos del usuario (id, nombre, correo, rol, cargo) o null si no hay sesion
 export const obtenerUsuario = () => {
+  const rolDemo = obtenerRolDemo();
+  if (rolDemo) return usuarioDemo(rolDemo);
   try {
-    const guardado =
-      localStorage.getItem(CLAVE_USUARIO) || sessionStorage.getItem(CLAVE_USUARIO);
+    const guardado = leer(CLAVE_USUARIO);
     return guardado ? JSON.parse(guardado) : null;
   } catch {
     return null;
   }
 };
 
+export const haySesion = () => esModoDemo() || Boolean(obtenerToken());
+
 // guarda el token y el usuario despues de un login exitoso
-export const guardarSesion = (token, usuario, recordar = true) => {
-  try {
-    localStorage.removeItem(CLAVE_TOKEN);
-    localStorage.removeItem(CLAVE_USUARIO);
-    sessionStorage.removeItem(CLAVE_TOKEN);
-    sessionStorage.removeItem(CLAVE_USUARIO);
+export const guardarSesion = (token, usuario) =>
+  escribir({ [CLAVE_DEMO]: null, [CLAVE_TOKEN]: token, [CLAVE_USUARIO]: JSON.stringify(usuario) });
 
-    const destino = recordar ? localStorage : sessionStorage;
-    destino.setItem(CLAVE_TOKEN, token);
-    destino.setItem(CLAVE_USUARIO, JSON.stringify(usuario));
-  } catch {
-    // si el navegador bloquea el almacenamiento, la sesion solo dura mientras no se recargue
-  }
-};
-
-// actualiza los datos del usuario y el token renovado (despues de validar /me)
+// actualiza los datos del usuario y el token renovado (despues de validar /me o cambiar la contraseña)
 export const guardarUsuario = (usuario, tokenRenovado = null) => {
-  try {
-    const destino = obtenerAlmacenActivo();
-    if (!destino) return;
-    destino.setItem(CLAVE_USUARIO, JSON.stringify(usuario));
-    if (tokenRenovado) {
-      destino.setItem(CLAVE_TOKEN, tokenRenovado);
-    }
-  } catch {
-    // sin almacenamiento disponible no hay nada que actualizar
-  }
+  if (esModoDemo()) return;
+  escribir({ [CLAVE_USUARIO]: JSON.stringify(usuario), ...(tokenRenovado ? { [CLAVE_TOKEN]: tokenRenovado } : {}) });
 };
 
-// borra la sesion completa (cerrar sesion o token vencido)
-export const cerrarSesion = () => {
-  try {
-    localStorage.removeItem(CLAVE_TOKEN);
-    localStorage.removeItem(CLAVE_USUARIO);
-    sessionStorage.removeItem(CLAVE_TOKEN);
-    sessionStorage.removeItem(CLAVE_USUARIO);
-  } catch {
-    // sin almacenamiento disponible no hay nada que borrar
-  }
-};
+// borra la sesion completa: real o demo
+export const cerrarSesion = () => escribir({ [CLAVE_TOKEN]: null, [CLAVE_USUARIO]: null, [CLAVE_DEMO]: null });
 
-// devuelve el rol activo de la sesion (si no hay sesion en tests unitarios asume ADMIN)
-export const obtenerRolActual = () => {
-  const usuario = obtenerUsuario();
-  return usuario?.rol || "ADMIN";
-};
+// ---------- permisos por rol (rbac) ----------
 
-// permisos por rol (rbac) segun la matriz oficial del proyecto
-export const puedeGestionarPlantel = (rol = obtenerRolActual()) =>
-  rol === "ADMIN";
+// sin sesion no hay rol: los permisos quedan en falso (minimo privilegio)
+export const obtenerRolActual = () => obtenerUsuario()?.rol || null;
 
-export const puedeGestionarTactica = (rol = obtenerRolActual()) =>
-  rol === "ADMIN" || rol === "CUERPO_TECNICO";
+export const puedeGestionarPlantel = (rol = obtenerRolActual()) => rol === "ADMIN";
 
-export const puedeAccederMedico = (rol = obtenerRolActual()) =>
-  rol === "ADMIN" || rol === "CUERPO_TECNICO";
+export const puedeGestionarTactica = (rol = obtenerRolActual()) => rol === "ADMIN" || rol === "CUERPO_TECNICO";
 
-export const puedeEliminarRegistros = (rol = obtenerRolActual()) =>
-  rol === "ADMIN";
+export const puedeAccederMedico = (rol = obtenerRolActual()) => rol === "ADMIN" || rol === "CUERPO_TECNICO";
+
+export const puedeEliminarRegistros = (rol = obtenerRolActual()) => rol === "ADMIN";
