@@ -261,9 +261,7 @@ export const PARTIDOS_INICIALES = [
   },
 ];
 
-export const STORAGE_KEY_CALENDARIO = "cc_analytics_calendario_partidos_v1";
-
-// resolver de forma garantizada el escudo del rival
+// resolver de forma garantizada el escudo del rival (ruta local, url oficial o null si no hay)
 export const resolverEscudoRival = (partido) => {
   if (!partido) return null;
   if (partido.rivalEscudo) return partido.rivalEscudo;
@@ -275,52 +273,4 @@ export const resolverEscudoRival = (partido) => {
     return ESCUDO_COBRELOA;
   }
   return null;
-};
-
-// obtener todos los partidos con persistencia y sincronizacion de logos en localstorage
-export const obtenerPartidos = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_CALENDARIO);
-    if (!raw) return PARTIDOS_INICIALES;
-    const datos = JSON.parse(raw);
-    if (!Array.isArray(datos)) return PARTIDOS_INICIALES;
-
-    // sincronizar escudos oficiales si en localstorage estaban nulos o desactualizados
-    return datos.map((p) => {
-      const escudoSincronizado = resolverEscudoRival(p);
-      return {
-        ...p,
-        rivalEscudo: escudoSincronizado || p.rivalEscudo,
-      };
-    });
-  } catch (error) {
-    console.warn("error al leer calendario de localstorage:", error);
-    return PARTIDOS_INICIALES;
-  }
-};
-
-// guardar nuevo partido en el calendario (crud: create)
-export const guardarNuevoPartido = (nuevoPartido) => {
-  try {
-    const actuales = obtenerPartidos();
-    const actualizados = [nuevoPartido, ...actuales];
-    localStorage.setItem(STORAGE_KEY_CALENDARIO, JSON.stringify(actualizados));
-    return true;
-  } catch (error) {
-    console.warn("error al guardar nuevo partido:", error);
-    return false;
-  }
-};
-
-// eliminar partido del calendario (crud: delete)
-export const eliminarPartido = (id) => {
-  try {
-    const actuales = obtenerPartidos();
-    const filtrados = actuales.filter((p) => p.id !== id);
-    localStorage.setItem(STORAGE_KEY_CALENDARIO, JSON.stringify(filtrados));
-    return true;
-  } catch (error) {
-    console.warn("error al eliminar partido:", error);
-    return false;
-  }
 };

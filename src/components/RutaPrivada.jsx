@@ -1,44 +1,52 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { obtenerPerfil } from "../services/api";
-import { obtenerToken, obtenerUsuario, guardarUsuario, cerrarSesion } from "../data/authData";
+import { obtenerToken, guardarUsuario, cerrarSesion } from "../data/authData";
+import { useSesion } from "../hooks/useSesion";
 
 // guardia de las pantallas privadas: si no hay sesion valida manda al login.
-// al recargar con f5 pregunta al backend (/me) si el token sigue vigente antes de mostrar la pantalla.
-// si recibe rolesPermitidos y el rol del usuario no esta incluido, redirige a /dashboard.
+// - sesion real: al recargar pregunta al backend (/me) si el token sigue vigente antes de mostrar la pantalla.
+// - modo demo visual: entra de inmediato, sin consultar al servidor.
+// si recibe rolesPermitidos y el rol actual no esta incluido, redirige a /dashboard.
+
+// token ya validado en esta carga de la pagina: evita repetir /me al navegar entre rutas protegidas
+let tokenVerificado = null;
+
 const RutaPrivada = ({ rolesPermitidos = null }) => {
+  const { esDemo, rol } = useSesion();
   const tieneToken = Boolean(obtenerToken());
-  const [estado, setEstado] = useState(tieneToken ? "verificando" : "rechazada");
-  const [rolUsuario, setRolUsuario] = useState(() => obtenerUsuario()?.rol || null);
+  const [verificacion, setVerificacion] = useState(() => (tieneToken && obtenerToken() === tokenVerificado ? "valida" : "pendiente"));
 
   useEffect(() => {
-    if (!tieneToken) return;
+    if (esDemo || !tieneToken || obtenerToken() === tokenVerificado) return;
 
     let activo = true;
     obtenerPerfil()
       .then(({ token, usuario }) => {
         if (!activo) return;
         guardarUsuario(usuario, token);
-        setRolUsuario(usuario?.rol || null);
-        setEstado("valida");
+        tokenVerificado = obtenerToken();
+        setVerificacion("valida");
       })
       .catch((error) => {
         if (!activo) return;
         // si el token no sirve (401) se borra la sesion guardada
         if (error.status === 401) cerrarSesion();
-        setEstado("rechazada");
+        setVerificacion("rechazada");
       });
 
     return () => {
       activo = false;
     };
-  }, [tieneToken]);
+  }, [esDemo, tieneToken]);
+
+  const estado = esDemo ? "valida" : tieneToken ? verificacion : "rechazada";
 
   if (estado === "rechazada") return <Navigate to="/login" replace />;
 
-  if (estado === "verificando") {
+  if (estado === "pendiente") {
     return (
-      <div className="h-screen bg-[#050505] flex flex-col items-center justify-center text-white select-none">
+      <div role="status" className="h-screen bg-[#050505] flex flex-col items-center justify-center text-white select-none">
         <div className="w-7 h-7 rounded-full border-2 border-white/10 border-t-white animate-spin mb-3" />
         <span className="text-[10px] uppercase font-mono tracking-[0.25em] text-neutral-400">
           AlboMetrics // Verificando sesión
@@ -47,7 +55,7 @@ const RutaPrivada = ({ rolesPermitidos = null }) => {
     );
   }
 
-  if (Array.isArray(rolesPermitidos) && rolUsuario && !rolesPermitidos.includes(rolUsuario)) {
+  if (Array.isArray(rolesPermitidos) && !rolesPermitidos.includes(rol)) {
     return <Navigate to="/dashboard" replace />;
   }
 

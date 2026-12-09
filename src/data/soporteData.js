@@ -1,5 +1,5 @@
-// Datos y operaciones de persistencia simulada para Soporte Tecnico y Mesa de Ayuda de AlboMetrics
-// Fuente de datos CRUD en JavaScript y persistencia en localStorage para Soporte Técnico
+// tickets de ejemplo de la mesa de ayuda. los usa el adaptador del modo demo (src/demo/rutas/soporte.js)
+// como punto de partida; con sesion real los tickets vienen de /api/v1/soporte.
 
 export const TICKETS_INICIALES = [
   {
@@ -63,84 +63,3 @@ export const TICKETS_INICIALES = [
       "Ticket registrado en el backlog de mejoras visuales del sistema.",
   },
 ];
-
-const STORAGE_KEY = "cc_analytics_soporte_tickets";
-
-// recupera los tickets desde localstorage o devuelve los iniciales
-export const obtenerTickets = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(TICKETS_INICIALES));
-      return TICKETS_INICIALES;
-    }
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : TICKETS_INICIALES;
-  } catch (error) {
-    console.error("Error al leer tickets de soporte desde localStorage:", error);
-    return TICKETS_INICIALES;
-  }
-};
-
-// guarda un nuevo ticket de soporte en localstorage (crud: create)
-export const guardarNuevoTicket = (nuevoTicket) => {
-  try {
-    const actuales = obtenerTickets();
-    const idGenerado = `tk-${Date.now().toString().slice(-4)}`;
-    const ticketCompleto = {
-      ...nuevoTicket,
-      id: idGenerado,
-      fecha: nuevoTicket.fecha || new Date().toISOString().split("T")[0],
-      estado: nuevoTicket.estado || "Abierto",
-      respuestaTecnica:
-        nuevoTicket.respuestaTecnica ||
-        "Ticket recibido en cola de atención. Asignado a especialista de Mesa de Ayuda.",
-    };
-    const actualizados = [ticketCompleto, ...actuales];
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(actualizados));
-    return ticketCompleto;
-  } catch (error) {
-    console.error("Error al registrar ticket en localStorage:", error);
-    return null;
-  }
-};
-
-// actualiza el estado de un ticket existente (crud: update)
-export const cambiarEstadoTicket = (id, nuevoEstado) => {
-  try {
-    const actuales = obtenerTickets();
-    const actualizados = actuales.map((t) =>
-      t.id === id ? { ...t, estado: nuevoEstado } : t
-    );
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(actualizados));
-    return actualizados;
-  } catch (error) {
-    console.error("Error al actualizar estado del ticket:", error);
-    return [];
-  }
-};
-
-// elimina un ticket (crud: delete)
-export const eliminarTicket = (id) => {
-  try {
-    const actuales = obtenerTickets();
-    const filtrados = actuales.filter((t) => t.id !== id);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtrados));
-    return filtrados;
-  } catch (error) {
-    console.error("Error al eliminar ticket de soporte:", error);
-    return [];
-  }
-};
-
-// restablece los tickets a los valores demo por defecto
-export const restablecerTicketsStorage = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(TICKETS_INICIALES));
-    return TICKETS_INICIALES;
-  } catch (error) {
-    console.error("Error al restablecer tickets de soporte:", error);
-    return TICKETS_INICIALES;
-  }
-};
-

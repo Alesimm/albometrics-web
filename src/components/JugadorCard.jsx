@@ -43,6 +43,15 @@ const JugadorCard = ({ jugador, onEditar, onEliminar, puedeEditar = true }) => {
               >
                 {jugador.posicion}
               </span>
+              {/* el jugador esta vinculado a la fuente externa: sus datos objetivos se actualizan solos */}
+              {jugador.externalId && (
+                <span
+                  title="Dorsal, edad, estatura y partidos sincronizados desde ESPN"
+                  className="inline-block mt-1 ml-1.5 text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 border border-sky-400/30 text-sky-300 bg-sky-400/10"
+                >
+                  Dato oficial
+                </span>
+              )}
             </div>
           </div>
 

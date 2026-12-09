@@ -62,7 +62,10 @@ const JugadorForm = ({ jugador, onGuardar, onCancelar, plantelActual = [] }) => 
     }
   };
 
-  const handleSubmit = (e) => {
+  // error que devuelve el servidor al guardar (se muestra dentro del modal, que tapa el resto de la pantalla)
+  const [errorServidor, setErrorServidor] = useState("");
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const nuevosErrores = {};
@@ -116,7 +119,8 @@ const JugadorForm = ({ jugador, onGuardar, onCancelar, plantelActual = [] }) => 
     setErrors(nuevosErrores);
 
     if (esValido) {
-      onGuardar({
+      setErrorServidor("");
+      const errorGuardado = await onGuardar({
         ...(jugador?.id ? { id: jugador.id } : {}),
         nombre: nombreLimpio,
         dorsal: dorsalNum,
@@ -128,6 +132,7 @@ const JugadorForm = ({ jugador, onGuardar, onCancelar, plantelActual = [] }) => 
         estado: formData.estado,
         partidos: jugador?.partidos || 0,
       });
+      if (typeof errorGuardado === "string") setErrorServidor(errorGuardado);
     }
   };
 
@@ -335,6 +340,12 @@ const JugadorForm = ({ jugador, onGuardar, onCancelar, plantelActual = [] }) => 
               </select>
             </div>
           </div>
+
+          {errorServidor && (
+            <p role="alert" className="text-red-400 text-xs font-semibold border border-red-500/40 bg-red-500/5 p-3">
+              {errorServidor}
+            </p>
+          )}
 
           {/* botones de accion */}
           <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">

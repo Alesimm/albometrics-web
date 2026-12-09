@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 import Login from "./Login";
-import { iniciarSesion } from "../services/api";
+import { iniciarSesion, servidorDisponible } from "../services/api";
+import { esModoDemo, obtenerRolDemo, obtenerToken } from "../data/authData";
+import { renderVista, limpiarEntorno } from "../test/utilidades";
 
-// Mock de useNavigate para verificar la redireccion
+// mock de useNavigate para verificar la redireccion
 const mockNavigate = vi.fn();
 vi.mock("react-router-dom", async () => {
   const actual = await vi.importActual("react-router-dom");
@@ -14,95 +15,115 @@ vi.mock("react-router-dom", async () => {
   };
 });
 
-// Mock del cliente http: los tests no deben llamar al backend real
+// mock del cliente http: los tests no deben llamar al backend real
 vi.mock("../services/api", () => ({
   iniciarSesion: vi.fn(),
+  servidorDisponible: vi.fn(),
 }));
+
+// el login se muestra sin sesion (rol: null)
+const renderizarLogin = () => renderVista(<Login />, { rol: null });
 
 // helper para llenar el formulario y presionar ingresar
 const completarYEnviar = (correo, clave) => {
-  fireEvent.change(screen.getByLabelText(/correo institucional/i), {
-    target: { value: correo },
-  });
-  fireEvent.change(screen.getByLabelText(/código de acceso/i), {
-    target: { value: clave },
-  });
-  fireEvent.click(screen.getByRole("button", { name: /ingresar al sistema/i }));
+  fireEvent.change(screen.getByLabelText(/^correo$/i), { target: { value: correo } });
+  fireEvent.change(screen.getByLabelText(/^contraseña$/i), { target: { value: clave } });
+  fireEvent.click(screen.getByRole("button", { name: /^ingresar$/i }));
 };
 
-describe("Formulario de Autenticación (Login)", () => {
+describe("Acceso con cuenta (Login)", () => {
   beforeEach(() => {
-    localStorage.clear();
+    limpiarEntorno();
     mockNavigate.mockClear();
     iniciarSesion.mockReset();
+    servidorDisponible.mockReset();
+    servidorDisponible.mockResolvedValue(true);
   });
 
-  // Prueba 1: Validacion y renderizado condicional de mensajes de error
   it("muestra mensajes de error cuando se envian credenciales vacias", () => {
-    render(
-      <MemoryRouter>
-        <Login />
-      </MemoryRouter>
-    );
+    renderizarLogin();
 
-    const botonIngresar = screen.getByRole("button", {
-      name: /ingresar al sistema/i,
-    });
+    fireEvent.click(screen.getByRole("button", { name: /^ingresar$/i }));
 
-    // Enviar formulario vacio
-    fireEvent.click(botonIngresar);
+    expect(screen.getByText(/ingresa un correo válido/i)).toBeInTheDocument();
+    expect(screen.getByText(/ingresa tu contraseña/i)).toBeInTheDocument();
 
-    // Verificar que aparezcan los mensajes de error en pantalla
-    expect(
-      screen.getByText(/ingresa un correo válido/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/ingresa tu contraseña/i)
-    ).toBeInTheDocument();
-
-    // No debe navegar ni llamar al backend si hay errores
+    // no debe navegar ni llamar al backend si hay errores
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(iniciarSesion).not.toHaveBeenCalled();
   });
 
-  // Prueba 2: envio exitoso, guarda el token jwt y redirige
-  it("guarda la sesion y redirige a /dashboard cuando el backend acepta las credenciales", async () => {
+  it("guarda la sesion solo en la pestaña y redirige a /dashboard cuando el backend acepta las credenciales", async () => {
     iniciarSesion.mockResolvedValue({
       token: "token-de-prueba",
-      usuario: { id: "usr-admin", correo: "admin@colocolo.cl", rol: "ADMIN" },
+      usuario: { id: "usr-admin", correo: "admin@albometrics.app", rol: "ADMIN" },
     });
 
-    render(
-      <MemoryRouter>
-        <Login />
-      </MemoryRouter>
-    );
-
-    completarYEnviar("admin@colocolo.cl", "colo2026");
+    renderizarLogin();
+    completarYEnviar("admin@albometrics.app", "una-clave-de-prueba");
 
     await waitFor(() => {
       expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
     });
-    expect(iniciarSesion).toHaveBeenCalledWith("admin@colocolo.cl", "colo2026");
-    expect(localStorage.getItem("cc_token")).toBe("token-de-prueba");
+    expect(iniciarSesion).toHaveBeenCalledWith("admin@albometrics.app", "una-clave-de-prueba");
+    expect(sessionStorage.getItem("cc_token")).toBe("token-de-prueba");
+    // el token nunca queda guardado de forma permanente
+    expect(localStorage.getItem("cc_token")).toBeNull();
   });
 
-  // Prueba 3: el backend rechaza las credenciales
   it("muestra el error del servidor y no redirige cuando las credenciales son incorrectas", async () => {
     iniciarSesion.mockRejectedValue(new Error("Correo o contraseña incorrectos."));
 
-    render(
-      <MemoryRouter>
-        <Login />
-      </MemoryRouter>
-    );
+    renderizarLogin();
+    completarYEnviar("admin@albometrics.app", "equivocada");
 
-    completarYEnviar("admin@colocolo.cl", "equivocada");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /correo o contraseña incorrectos/i
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(/correo o contraseña incorrectos/i);
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(localStorage.getItem("cc_token")).toBeNull();
+    expect(obtenerToken()).toBeNull();
+  });
+
+  it("avisa que el servidor esta despertando cuando todavia no responde", async () => {
+    servidorDisponible.mockResolvedValue(false);
+
+    renderizarLogin();
+
+    expect(await screen.findByText(/despertando servidor/i)).toBeInTheDocument();
+  });
+
+  it("indica cuando el servidor esta en linea", async () => {
+    renderizarLogin();
+
+    expect(await screen.findByText(/servidor en línea/i)).toBeInTheDocument();
+  });
+});
+
+describe("Acceso al modo demo visual", () => {
+  beforeEach(() => {
+    limpiarEntorno();
+    mockNavigate.mockClear();
+    iniciarSesion.mockReset();
+    servidorDisponible.mockReset();
+    servidorDisponible.mockResolvedValue(true);
+  });
+
+  it("entra al demo con un clic, sin credenciales ni token", () => {
+    renderizarLogin();
+
+    fireEvent.click(screen.getByRole("button", { name: /explorar demo visual/i }));
+
+    expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
+    expect(esModoDemo()).toBe(true);
+    expect(obtenerRolDemo()).toBe("ADMIN");
+    expect(obtenerToken()).toBeNull();
+    expect(iniciarSesion).not.toHaveBeenCalled();
+  });
+
+  it("permite entrar al demo directamente con otro rol", () => {
+    renderizarLogin();
+
+    fireEvent.click(screen.getByRole("button", { name: /analista de lectura/i }));
+
+    expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
+    expect(obtenerRolDemo()).toBe("ANALISTA_LECTURA");
   });
 });

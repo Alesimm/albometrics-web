@@ -1,9 +1,10 @@
 # Reglas de Proyecto — AlboMetrics (Claude Code)
 
 ## Stack y Comandos
-- Frontend (`c:\albometrics-web`): React 19, Vite, Tailwind CSS v4, React Router DOM v7, Vitest, Testing Library.
+- Frontend (`c:\albometrics-web`): React 19, Vite, Tailwind CSS v4, React Router DOM v7, TanStack Query v5, Vitest, Testing Library.
 - Backend (`c:\albometrics-api`): Node.js 22+, Express 5, libSQL/Turso (`@libsql/client`), Zod, JWT (`jsonwebtoken` + `bcryptjs`) con `tokenVersion`, `helmet`, CORS por `FRONTEND_URL` y `express-rate-limit`. Sin Swagger: endpoints documentados en su `README.md`.
-- Integracion y Roles (RBAC): Cliente HTTP `fetch` (`src/services/api.js`), persistencia JWT (`GET /api/v1/auth/me`) y 3 roles (`ADMIN`, `CUERPO_TECNICO`, `ANALISTA_LECTURA`).
+- Integracion y Roles (RBAC): una sola via de datos (`useRecurso` + `api` en `src/services/api.js`): sesion real con `fetch` + Bearer en sessionStorage (`GET /api/v1/auth/me`), o Modo Demo Visual con el adaptador `src/demo` (mismo contrato REST). 3 roles (`ADMIN`, `CUERPO_TECNICO`, `ANALISTA_LECTURA`).
+- Estructura: `src/views` (contenedores de ruta), `src/features/<modulo>` (componentes y hooks, cada archivo bajo 400 lineas), `src/data` (sesion y semillas del demo). Pruebas de pantallas con `renderVista` / `limpiarEntorno` (`src/test/utilidades.jsx`).
 - Test individual: `npx vitest run <ruta-del-test>`
 - Suite completa: `npm test -- --run`
 - Linter: `npm run lint` | Build: `npm run build`
